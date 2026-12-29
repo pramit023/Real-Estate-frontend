@@ -1,565 +1,660 @@
-import React from 'react'
-import {propertyDetailsStyles as s} from '../../assets/dummyStyles';
-import Navbar from '../../components/common/Navbar';
-import PropertyCard from '../../components/common/PropertyCard';
-import{useParams, useNavigate , Link} from 'react-router-dom';
-import { useState, useEffect } from 'react';
-import axios from 'axios';
-import  API_URL  from '../../../config';
-import { useAuth } from '../../context/AuthContext';
-import { HiChevronRight,HiLocationMarker,HiCalendar,HiHeart ,HiOutlineHome,HiOutlineViewGrid, HiCollection,HiOutlineUserGroup,HiOutlineHeart,HiBadgeCheck,HiChatAlt,HiX,HiChevronLeft} from 'react-icons/hi';
+import React, { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import axios from 'axios'
+import {
+  ChevronRight,
+  ChevronLeft,
+  MapPin,
+  Heart,
+  BedDouble,
+  Bath,
+  Maximize2,
+  Sofa,
+  Building2,
+  BadgeCheck,
+  MessageSquare,
+  X,
+  Send,
+  Calendar,
+  Hash,
+} from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import API_URL from '../../../config'
+import { useAuth } from '@/context/AuthContext'
+import Navbar from '@/components/common/Navbar'
+import Footer from '@/components/common/Footer'
+import PropertyCard from '@/components/common/PropertyCard'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Textarea } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
+const formatCurrency = (amount) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(amount || 0)
 
 const PropertyDetails = () => {
+  const { id } = useParams()
+  const { user, token } = useAuth()
+  const navigate = useNavigate()
 
+  const [property, setProperty] = useState(null)
+  const [similarProperties, setSimilarProperties] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [isInWishlist, setIsInWishlist] = useState(false)
+  const [lightboxIndex, setLightboxIndex] = useState(null)
+  const [chatLoading, setChatLoading] = useState(false)
 
-
-    const { id } = useParams();
-  const { user, token } = useAuth();
-  const navigate = useNavigate();
-  const [property, setProperty] = useState(null);
-  const [similarProperties, setSimilarProperties] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [inquiry, setInquiry] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    message: "",
-  });
+  const [inquiryMessage, setInquiryMessage] = useState('')
   const [inquiryStatus, setInquiryStatus] = useState({
     loading: false,
     success: false,
     error: null,
-  });
-  const [isInWishlist, setIsInWishlist] = useState(false);
-useEffect(() => {
-  const fetchDetails = async () => {
-    try {
-      setLoading(true);
-      const res = await axios.get(`${API_URL}/api/property/${id}`,{
-        headers: token ? 
-        
-          { Authorization: `Bearer ${token}`} : {},
-        });
-      setProperty(res.data.property);
-      setSimilarProperties(res.data.similarProperties || []);
-      if(user && user.role === 'buyer') {
-        const wishlistRes = await axios.get(`${API_URL}/api/wishlist`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const found = wishlistRes.data.some(
-  (item) => item.property?._id === id
-);
-        setIsInWishlist(found);
+  })
+
+  useEffect(() => {
+    const fetchDetails = async () => {
+      try {
+        setLoading(true)
+        const res = await axios.get(`${API_URL}/api/property/${id}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+        setProperty(res.data.property)
+        setSimilarProperties(res.data.similarProperties || [])
+
+        if (user && user.role === 'buyer' && token) {
+          const wishlistRes = await axios.get(`${API_URL}/api/wishlist`, {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          const found = (wishlistRes.data || []).some((item) => item.property?._id === id)
+          setIsInWishlist(found)
+        }
+        setError(null)
+      } catch {
+        setError('Unable to load property details.')
+      } finally {
+        setLoading(false)
       }
-      setLoading(false);
-    } catch {
-      setError("Failed to load property details");
-      setLoading(false);
     }
-  };
-  fetchDetails();
-},[id, token, user]);
-const handleWishlistToggle = async () => {
-  if(!user) return navigate('/login');
+
+    fetchDetails()
+  }, [id, token, user])
+
+  const handleWishlistToggle = async () => {
+    if (!user) return navigate('/login')
     try {
-      if(isInWishlist) {
+      if (isInWishlist) {
         await axios.delete(`${API_URL}/api/wishlist/${id}`, {
           headers: { Authorization: `Bearer ${token}` },
-        });
-        setIsInWishlist(false);
+        })
+        setIsInWishlist(false)
       } else {
-       await axios.post(`${API_URL}/api/wishlist/${id}`,
-          {} , {
-          headers: { Authorization: `Bearer ${token}` },
-          }        );
-        setIsInWishlist(true);
+        await axios.post(
+          `${API_URL}/api/wishlist/${id}`,
+          {},
+          { headers: { Authorization: `Bearer ${token}` } },
+        )
+        setIsInWishlist(true)
       }
     } catch {
-      console.error("Wishlist update failed");
+      console.error('Wishlist update failed')
     }
-      };
-
-      const handleInquirySubmit = async (e) => {
-        e.preventDefault();
-        if(!user) return navigate('/login');
-        if (user.role !== 'buyer') {
-         return  alert("Only buyers can send inquiries");
-          
-        }
-        if (!inquiry.message.trim()) {
-          setInquiryStatus({ loading: false, success: false, error: "Please enter a message" });
-          return;
-        }
-        setInquiryStatus({...inquiryStatus, loading: true, error: null});
-        try{
-          await axios.post(`${API_URL}/api/inquiries`, {
-            propertyId: id,
-            message: inquiry.message,
-          }, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-
-          setInquiryStatus({ loading: false, success: true, error: null });
-          setInquiry({...inquiry, message: ""});
-          // Clear success message after 3 seconds
-          setTimeout(() => {
-            setInquiryStatus({ loading: false, success: false, error: null });
-          }, 3000);
-        } catch (err) {
-          const errorMessage = err.response?.data?.message || "Failed to send inquiry. Please try again.";
-          setInquiryStatus({ loading: false, success: false, error: errorMessage });
-        }
-      };
-
-      const handleChatStart = async () => {
-        if(!user) return navigate('/login');
-        if(user.role !== 'buyer') { 
-        return  alert("Only buyers can start chats");
-        }
-        try {
-          const res = await axios.post(`${API_URL}/api/chat/start`,
-             {
-            propertyId: id,
-            sellerId: property.seller._id,
-          }, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          const chat = res.data.chat;
-        await axios.post(
-  `${API_URL}/api/chat/send`,
-  {
-    chatId: chat._id,
-    text: `(Context: Interested in property "${property.title}")`,
-    image: property.images[0],
-  },
-  {
-    headers: { Authorization: `Bearer ${token}` },
   }
-);
-          navigate("/chat-messages",{state:{chat}});
-; 
-        } catch (err) {
-          console.error("Error starting chat", err);
-          alert("Failed to start chat. Please try again later.");
-        }
-      };
-      const [lightboxIndex, setLightboxIndex] = useState(null);
-      if(loading) {
-        return (
-        <div className="loader-full-page">
-       <div className="loader"></div>
-        </div>
-        )
-      };
-      if(error || !property) {
-       return (
-  <div
-    className="container"
-    style={{ padding: "4rem", textAlign: "center" }}
-  >
-    {error || "Property not found"}
-  </div>
-)};
-        const formattedPrice = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(property.price); 
 
-  const openLightbox = (index) => setLightboxIndex(index);
-  const closeLightbox = () => setLightboxIndex(null);
-  const nextImage = () =>
-    setLightboxIndex((prev) => (prev + 1) % property.images.length);
-  const prevImage = () =>
-    setLightboxIndex(
-      (prev) => (prev - 1 + property.images.length) % property.images.length,
-    ); // open an image in a box and go to next or previous one 
+  const handleInquirySubmit = async (e) => {
+    e.preventDefault()
+    if (!user) return navigate('/login')
+    if (user.role !== 'buyer') return
+    if (!inquiryMessage.trim()) {
+      setInquiryStatus({ loading: false, success: false, error: 'Please enter a message.' })
+      return
+    }
+
+    setInquiryStatus({ loading: true, success: false, error: null })
+    try {
+      await axios.post(
+        `${API_URL}/api/inquiries`,
+        { propertyId: id, message: inquiryMessage.trim() },
+        { headers: { Authorization: `Bearer ${token}` } },
+      )
+      setInquiryStatus({ loading: false, success: true, error: null })
+      setInquiryMessage('')
+      setTimeout(() => {
+        setInquiryStatus({ loading: false, success: false, error: null })
+      }, 4000)
+    } catch (err) {
+      setInquiryStatus({
+        loading: false,
+        success: false,
+        error: err.response?.data?.message || 'Failed to send inquiry. Please try again.',
+      })
+    }
+  }
+
+  const handleChatStart = async () => {
+    if (!user) return navigate('/login')
+    if (user.role !== 'buyer') {
+      alert('Only buyers can start chats with sellers.')
+      return
+    }
+    try {
+      setChatLoading(true)
+      const res = await axios.post(
+        `${API_URL}/api/chat/start`,
+        {
+          propertyId: id,
+          sellerId: property.seller._id,
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
+      )
+      const chat = res.data.chat
+      await axios.post(
+        `${API_URL}/api/chat/send`,
+        {
+          chatId: chat._id,
+          text: `(Context: Interested in property "${property.title}")`,
+          image: property.images?.[0],
+        },
+        { headers: { Authorization: `Bearer ${token}` } },
+      )
+      navigate('/chat-messages', { state: { chat } })
+    } catch (err) {
+      console.error('Error starting chat', err)
+      alert('Failed to start chat. Please try again later.')
+    } finally {
+      setChatLoading(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <Navbar />
+        <div className="flex flex-1 items-center justify-center">
+          <div className="loader" />
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !property) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <Navbar />
+        <div className="container-luxury flex flex-1 flex-col items-center justify-center py-20 text-center">
+          <h1 className="font-serif text-3xl text-foreground">Property not found</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {error || 'This listing may have been removed.'}
+          </p>
+          <Link to="/properties" className="mt-6">
+            <Button variant="outline">Back to properties</Button>
+          </Link>
+        </div>
+        <Footer />
+      </div>
+    )
+  }
+
+  const images = property.images || []
+  const isRent = property.status?.toLowerCase() === 'rent'
+  const baths = property.bathrooms || Math.max(1, (parseInt(property.bhk, 10) || 1) - 1)
+  const amenitiesList = property.amenities?.length
+    ? property.amenities
+    : ['Parking', '24/7 Security', 'Water Supply', 'Power Backup']
+
+  const openLightbox = (index) => setLightboxIndex(index)
+  const closeLightbox = () => setLightboxIndex(null)
+  const nextImage = () => setLightboxIndex((prev) => (prev + 1) % images.length)
+  const prevImage = () => setLightboxIndex((prev) => (prev - 1 + images.length) % images.length)
 
   return (
-    <div className={s.pageContainer}>
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
-     <main className={s.mainContent}>
-      <nav className={s.breadcrumbs}>
-        <Link to="/" className={s.breadcrumbLink}>
-                    Home
-        </Link>
-             <HiChevronRight/>
-           <Link to="/properties" className={s.breadcrumbLink}>
-             Listings
-         </Link>
-         <HiChevronRight />
-          <span className={s.breadcrumbCurrent}>{property.title}</span>
-           </nav>
-           <div className={s.galleryContainer}>
-                 <div className={s.galleryGrid}
-                style={{
-              gridTemplateColumns:
-           property.images.length > 1? "repeat(4, 1fr)": "1fr",
-             gridTemplateRows:
-              property.images.length > 1 ? "repeat(2, 180px)": "400px",
-               }}
-               >
-                <div
-               className={s.galleryMainItem(property.images.length > 1)}
-                onClick={() => openLightbox(0)}
+
+      <main className="flex-1 py-8 sm:py-12">
+        <div className="container-luxury">
+          {/* Breadcrumbs */}
+          <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Link to="/" className="transition hover:text-foreground">
+              Home
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <Link to="/properties" className="transition hover:text-foreground">
+              Properties
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <span className="truncate font-medium text-foreground">{property.title}</span>
+          </nav>
+
+          {/* Editorial Gallery */}
+          {images.length > 0 ? (
+            <div className="mb-10 overflow-hidden rounded-3xl border border-border bg-card">
+              <div
+                className={cn(
+                  'grid gap-1.5 p-1.5',
+                  images.length > 1
+                    ? 'grid-cols-1 md:grid-cols-4 md:grid-rows-2 md:h-[460px]'
+                    : 'grid-cols-1 h-[380px] sm:h-[460px]',
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => openLightbox(0)}
+                  className={cn(
+                    'group relative overflow-hidden rounded-2xl bg-muted text-left',
+                    images.length > 1 ? 'aspect-[16/10] md:col-span-2 md:row-span-2 md:aspect-auto' : 'h-full w-full',
+                  )}
                 >
                   <img
-                  src={property.images[0]}
-                  alt="property image"
-                  className={s.galleryImage}
-                 
-                   />
-                   </div>
-                   {property.images.slice(1, 5).map((img, idx) => (
-                    <div key={idx}
-                    className={s.gallerySubItem}
+                    src={images[0]}
+                    alt={property.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </button>
+
+                {images.slice(1, 5).map((img, idx) => (
+                  <button
+                    key={img + idx}
+                    type="button"
                     onClick={() => openLightbox(idx + 1)}
-                    >
-                      <img
+                    className="group relative hidden overflow-hidden rounded-2xl bg-muted md:block"
+                  >
+                    <img
                       src={img}
-                      alt='Image'
-                      className={s.galleryImage}
-                       />
-                       {idx === 3 && property.images.length > 5 && (
-                            <div className={s.galleryMoreOverlay}>
-                      +{property.images.length - 5}
-                    </div>
-                       )}
-                  </div>
-                   ))}
-               </div> 
-               <div className={s.mobileSliderContainer}>
-                    <div className={s.mobileSliderTrack}>
-                  {property.images.map((img, idx) => (
-                  <div key={idx} className={s.mobileSlide} onClick={() => openLightbox(idx)}>
-                   <img src={img} alt="images" className={s.mobileSlideImage} />
-                   <div className={s.mobileSlideNumber}>{idx + 1} / {property.images.length}
+                      alt={`${property.title} view ${idx + 2}`}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+                    />
+                    {idx === 3 && images.length > 5 && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-lg font-medium text-white backdrop-blur-[2px]">
+                        +{images.length - 5} more
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
 
-                   </div>
-
-
-                   </div>
-            ))}
-           </div>
-           </div>
+              {images.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto px-3 pb-3 md:hidden">
+                  {images.slice(1).map((img, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => openLightbox(idx + 1)}
+                      className="h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-muted"
+                    >
+                      <img src={img} alt={`Preview ${idx + 2}`} className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-        
-        {/* lightbox model */}
+          ) : (
+            <div className="mb-10 flex h-[320px] items-center justify-center rounded-3xl border border-border bg-muted text-muted-foreground">
+              <Building2 className="h-16 w-16 opacity-30" strokeWidth={1.25} />
+            </div>
+          )}
+
+          {/* Main 2-Column Layout */}
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            {/* Info Column */}
+            <div className="space-y-8 lg:col-span-8">
+              <div className="flex flex-col justify-between gap-4 border-b border-border/80 pb-8 sm:flex-row sm:items-start">
+                <div>
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <Badge variant="primary" className="uppercase tracking-wider">
+                      {property.propertyType}
+                    </Badge>
+                    <Badge variant="default" className="uppercase tracking-wider">
+                      For {property.status}
+                    </Badge>
+                    {property.isVerified !== false && (
+                      <Badge variant="success" className="uppercase tracking-wider">
+                        <BadgeCheck className="h-3.5 w-3.5" />
+                        Verified
+                      </Badge>
+                    )}
+                  </div>
+
+                  <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+                    {property.title}
+                  </h1>
+                  <p className="mt-2.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <MapPin className="h-4 w-4 text-primary" />
+                    {[property.area, property.city, property.pincode, 'India']
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                </div>
+
+                {(!user || user.role === 'buyer') && (
+                  <Button
+                    variant="outline"
+                    onClick={handleWishlistToggle}
+                    className={cn(isInWishlist && 'border-red-200 bg-red-50 text-red-600')}
+                  >
+                    <Heart className={cn('h-4 w-4', isInWishlist && 'fill-current')} />
+                    {isInWishlist ? 'Saved' : 'Save'}
+                  </Button>
+                )}
+              </div>
+
+              {/* Specs Strip */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+                {[
+                  { label: 'Bedrooms', value: property.bhk || '—', icon: BedDouble },
+                  { label: 'Bathrooms', value: baths, icon: Bath },
+                  { label: 'Area Size', value: `${property.areaSize || '—'} sqft`, icon: Maximize2 },
+                  { label: 'Furnishing', value: property.furnishing || 'N/A', icon: Sofa },
+                  { label: 'Category', value: property.propertyType, icon: Building2 },
+                ].map((stat) => {
+                  const Icon = stat.icon
+                  return (
+                    <div
+                      key={stat.label}
+                      className="rounded-2xl border border-border bg-card p-4 text-center"
+                    >
+                      <Icon className="mx-auto mb-2 h-4.5 w-4.5 text-primary" strokeWidth={1.7} />
+                      <p className="truncate text-sm font-semibold capitalize text-foreground">
+                        {stat.value}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">{stat.label}</p>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Description */}
+              <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+                <h2 className="font-serif text-2xl font-normal text-foreground">About this residence</h2>
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {property.description || 'No description available for this property.'}
+                </p>
+              </section>
+
+              {/* Amenities */}
+              <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+                <h2 className="font-serif text-2xl font-normal text-foreground">
+                  Features & Amenities
+                </h2>
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {amenitiesList.map((amenity, idx) => (
+                    <div
+                      key={`${amenity}-${idx}`}
+                      className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground"
+                    >
+                      <BadgeCheck className="h-4 w-4 shrink-0 text-primary" />
+                      <span className="truncate">{amenity}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {/* Metadata */}
+              <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+                <h2 className="font-serif text-2xl font-normal text-foreground">Property Record</h2>
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {[
+                    {
+                      label: 'Reference ID',
+                      value: property._id.slice(-8).toUpperCase(),
+                      icon: Hash,
+                    },
+                    {
+                      label: 'Published On',
+                      value: new Date(property.createdAt).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      }),
+                      icon: Calendar,
+                    },
+                    {
+                      label: 'Property Type',
+                      value: property.propertyType,
+                      icon: Building2,
+                    },
+                    {
+                      label: 'Availability',
+                      value: `For ${property.status}`,
+                      icon: BadgeCheck,
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <div
+                        key={item.label}
+                        className="flex items-center justify-between rounded-xl bg-background px-4 py-3.5 text-sm"
+                      >
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <Icon className="h-4 w-4" />
+                          {item.label}
+                        </span>
+                        <span className="font-medium capitalize text-foreground">{item.value}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            </div>
+
+            {/* Sticky Sidebar */}
+            <aside className="space-y-5 lg:col-span-4">
+              <div className="sticky top-24 space-y-5">
+                {/* Price Card */}
+                <div className="rounded-2xl bg-foreground p-6 text-background shadow-[0_18px_40px_-20px_rgba(20,20,19,0.4)]">
+                  <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-white/55">
+                    {isRent ? 'Monthly Rental' : 'Guide Price'}
+                  </p>
+                  <p className="mt-2 font-serif text-4xl font-normal tracking-tight text-white">
+                    {formatCurrency(property.price)}
+                    {isRent && <span className="ml-1 font-sans text-sm text-white/65">/month</span>}
+                  </p>
+
+                  {isRent && (
+                    <div className="mt-5 space-y-2 border-t border-white/10 pt-4 text-xs">
+                      <div className="flex justify-between text-white/75">
+                        <span>Security Deposit</span>
+                        <span className="font-medium text-white">
+                          {formatCurrency(property.securityDeposit || 0)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-white/75">
+                        <span>Maintenance</span>
+                        <span className="font-medium text-white">
+                          {formatCurrency(property.maintenance || 0)}/mo
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs text-primary-light">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Available for {isRent ? 'Rent' : 'Sale'}
+                  </div>
+                </div>
+
+                {/* Seller & Inquiry Card */}
+                <div className="rounded-2xl border border-border bg-card p-6">
+                  <div className="flex items-center gap-3.5 border-b border-border/80 pb-5">
+                    <img
+                      src={
+                        property.seller?.profilePic ||
+                        `https://ui-avatars.com/api/?name=${encodeURIComponent(property.seller?.name || 'Seller')}&background=0f766e&color=fff`
+                      }
+                      alt={property.seller?.name || 'Seller'}
+                      className="h-12 w-12 rounded-full object-cover"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="truncate font-serif text-xl font-normal text-foreground">
+                        {property.seller?.name || 'Verified Seller'}
+                      </h3>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-primary">
+                        <BadgeCheck className="h-3.5 w-3.5" />
+                        Approved Property Owner
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5">
+                    <Button
+                      variant="primary"
+                      className="w-full"
+                      onClick={handleChatStart}
+                      disabled={chatLoading}
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      {chatLoading ? 'Opening chat...' : 'Chat with Seller'}
+                    </Button>
+                  </div>
+
+                  <div className="mt-6 border-t border-border/80 pt-5">
+                    <h4 className="mb-3 text-xs font-semibold tracking-[0.14em] uppercase text-muted-foreground">
+                      Send an Inquiry
+                    </h4>
+
+                    {user?.role === 'buyer' ? (
+                      <form onSubmit={handleInquirySubmit} className="space-y-3">
+                        {inquiryStatus.error && (
+                          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                            {inquiryStatus.error}
+                          </div>
+                        )}
+                        {inquiryStatus.success && (
+                          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+                            Inquiry sent to the seller successfully.
+                          </div>
+                        )}
+                        <Textarea
+                          placeholder="Ask about availability, viewing times, or floor plans..."
+                          value={inquiryMessage}
+                          onChange={(e) => setInquiryMessage(e.target.value)}
+                          rows={4}
+                          required
+                          disabled={inquiryStatus.loading}
+                        />
+                        <Button
+                          type="submit"
+                          className="w-full"
+                          disabled={inquiryStatus.loading || !inquiryMessage.trim()}
+                        >
+                          <Send className="h-4 w-4" />
+                          {inquiryStatus.loading ? 'Sending...' : 'Submit Inquiry'}
+                        </Button>
+                      </form>
+                    ) : (
+                      <div className="rounded-xl border border-border/70 bg-background p-4 text-center">
+                        <p className="text-xs text-muted-foreground">
+                          {user
+                            ? 'Switch to a buyer account to send inquiries.'
+                            : 'Sign in as a buyer to contact the seller directly.'}
+                        </p>
+                        {!user && (
+                          <Link to="/login" className="mt-3 inline-block">
+                            <Button variant="outline" size="sm">
+                              Sign in
+                            </Button>
+                          </Link>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          {/* Similar Properties */}
+          {similarProperties.length > 0 && (
+            <section className="mt-20 border-t border-border/80 pt-14">
+              <div className="mb-8 flex items-end justify-between gap-4">
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold tracking-[0.18em] uppercase text-primary">
+                    Continue Exploring
+                  </p>
+                  <h2 className="font-serif text-3xl font-normal text-foreground">
+                    Similar residences in {property.city}
+                  </h2>
+                </div>
+                <Link to="/properties" className="hidden sm:inline-block">
+                  <Button variant="outline" size="sm">
+                    View all
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {similarProperties.slice(0, 3).map((item) => (
+                  <PropertyCard key={item._id} property={item} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </main>
+
+      {/* Lightbox */}
+      <AnimatePresence>
         {lightboxIndex !== null && (
-          <div className={s.lightboxOverlay} onClick={closeLightbox}>
-            <button className={s.lightboxCloseButton} onClick={closeLightbox}>
-              <HiX size={24}  className={s.lightboxCloseIcon}/> 
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={closeLightbox}
+            className="fixed inset-0 z-[150] flex items-center justify-center bg-black/92 p-4 backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              onClick={closeLightbox}
+              aria-label="Close gallery"
+              className="absolute top-5 right-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            >
+              <X className="h-5 w-5" />
             </button>
-            <div className={s.lightboxContent} onClick={(e) => e.stopPropagation()}>
-              <img src={property.images[lightboxIndex]} alt="Enlarged" className={s.lightboxImage} />
-              {property.images.length > 1 && (
+
+            <div
+              className="relative flex max-h-[85vh] max-w-5xl items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={images[lightboxIndex]}
+                alt={`${property.title} enlarged`}
+                className="max-h-[82vh] rounded-xl object-contain"
+              />
+              {images.length > 1 && (
                 <>
-                <button className={s.lightboxPrevButton("prev")} onClick={prevImage}>
-                  <HiChevronLeft size={30} />
-                </button>
-                <button className={s.lightboxNextButton("next")} onClick={nextImage}>
-                  <HiChevronRight size={30} />
-                </button>
+                  <button
+                    type="button"
+                    onClick={prevImage}
+                    aria-label="Previous image"
+                    className="absolute left-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/75"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextImage}
+                    aria-label="Next image"
+                    className="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/75"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
                 </>
               )}
-              <div className={s.lightboxCounter}>
-                {lightboxIndex + 1} / {property.images.length}
+              <div className="absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium text-white">
+                {lightboxIndex + 1} / {images.length}
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
-        {/* main content */}
-      <div className={s.detailsLayout}>
-        <div className={s.infoColumn}>
-          <div className={s.infoHeader}>
-              <div className={s.titleWrapper}>
-               <div className={s.badgeWrapper}>
-              <span className={s.premiumBadge}>Premium Listing</span>
-             </div>
-             <h1 className={s.propertyTitle}>{property.title}</h1>
-              <p className={s.propertyLocation}>
-                <HiLocationMarker className={s.locationIcon} />
-                <span className={s.locationText}>
-                {property.area}, {property.city} , India
-                </span>
-              </p>
-                </div>
-                <div className={s.actionButtons}>
-               {(!user || user.role === "buyer") && (
-                <button
-                   onClick={handleWishlistToggle}
-                  className={s.wishlistButton (isInWishlist)}
-                  >
-                   {isInWishlist ? (
-                    <HiHeart size={26} fill="#ef4444"/>
-                 ):(
-                       <HiOutlineHeart size={26} />
-                 )}
-                    </button>
-                     )}
+      </AnimatePresence>
 
-                    </div>
-
-              </div>
-                <div className={s.statsGrid}>
-          {[
-                {
-                  label: "Bedrooms",
-                  value: property.bhk || 0,
-                  icon: HiOutlineHome,
-                },
-                {
-                  label: "Bathrooms",
-                  value:
-                    property.bathrooms ||
-                    Math.max(1, (parseInt(property.bhk) || 1) - 1),
-                  icon: HiOutlineUserGroup,
-                },
-                {
-                  label: "Furnishing",
-                  value: property.furnishing || "N/A",
-                  icon: HiCollection,
-                },
-                {
-                  label: "Living Area",
-                  value: `${property.areaSize} sqft`,
-                  icon: HiOutlineViewGrid,
-                },
-                {
-                  label: "Type",
-                  value: property.propertyType,
-                  icon: HiCalendar,
-                },
-              ].map((stat, i) => (
-                <div key={i} className={s.statCard}>
-                {stat.icon && <stat.icon size={18} className={s.statIcon} />}
-                      <div className={s.statValue}>{stat.value}</div>
-                 <div className={s.statLabel}>{stat.label}</div>
-               </div>
-   
-              ))}
-              </div>
-              <div className={s.descriptionSection}>
-               <h3 className={s.sectionTitle}>Description</h3>
-                <p className={s.descriptionText}>
-                 {property.description || "No description available for this property"}
-               </p>
-              </div>
-              <div className={s.amenitiesSection}>
-                   <h3 className={s.sectionTitle}> Amenities</h3>
-                    <div className={s.amenitiesGrid}>
-                     {(property.amenities?.length
-                  ? property.amenities
-                   : ["Parking", "Security", "Water Supply", "Power Backup"]
-                  ).map((amn, i) => (
-                    <div key={i} className={s.amenityItem}>
-                        <HiBadgeCheck size={18} className={s.amenityIcon} />
-                   <span className={s.amenityText}>{amn,i}</span>
-                    </div>
-                ))}
-            </div>
-          </div>
-
-           </div>
-          
-       <div className={s.sidebarColumn}>
-           <div className={s.priceCard}
-               style={{
-               background: "var(--primary)",
-                 }}
-                 >
-               <div className={s.priceCardLabel}>
-                  {property.status?.toLowerCase() === "rent"
-                 ? "Rental Details"
-                   : "Listing Price"}
-                        </div>
-                 <div className={s.priceCardValue}>
-                        {property.status?.toLowerCase() === "rent"
-                      ?`${Number(property.price).toLocaleString("en-IN")}`
-                     : formattedPrice}
-                  {property.status?.toLowerCase() === "rent" && (
-                  <span className={s.priceCardPeriod}> /month</span> 
-                  )}
-                    </div>
-         {property.status?.toLowerCase() === "rent" && (
-          <div className={s.rentDetails}>
-           <div className={s.rentDetailRow}>
-             <span className={s.rentDetailLabel}> Security Deposit</span>
-                <span className={s.rentDetailValue}>
-                  ₹
-               {Number(property.securityDeposit || 0).toLocaleString(
-                "en-IN",
-                )}
-                </span>
-                    </div>
-              <div className={s.rentDetailRow}>
-               <span className={s.rentDetailLabel}>Maintenance</span>
-               <span className={s.rentDetailValue}>
-               Rupees
-               {Number(property.maintenance || 0).toLocaleString( 
-                "en-IN",
-                )}
-                /mo
-                </span>
-                     </div>
-                 </div>
-                )}
-
-                <div className={s.priceCardAvailability}>
-                       Available for{" "}
-                  {property.status?.toLowerCase() === "rent"? "Rent": "Sale"}
-                </div>
-                </div>
-                   <div className={s.sellerCard}>
-              <div className={s.sellerInfo}>
-                <div className={s.sellerAvatar}>
-                  <img
-                    src={
-                      property.seller?.profilePic ||
-                      `https://ui-avatars.com/api/?name=${property.seller?.name || "Seller"}&background=0d6e59&color=fff`
-                    }
-                    alt="Agent"
-                    className={s.sellerAvatarImage}
-                  />
-                </div>
-                <div className={s.sellerDetails}>
-                  <div className={s.sellerNameLink}>
-                    <h4 className={s.sellerName}>
-                      {property.seller?.name || "Seller"}
-                    </h4>
-                  </div>
-                  <div className={s.sellerVerifiedBadge}>
-                    <HiBadgeCheck className={s.verifiedIcon} /> Verified Seller
-                  </div>
-                </div>
-              </div>
-
-              <div className={s.chatButtonWrapper}>
-                <button className={s.chatButton} onClick={handleChatStart}>
-                  <HiChatAlt /> Chat
-                </button>
-              </div>
-
-              {/* Inquiry Form */}
-              <h4 className={s.inquiryFormTitle}>Inquire</h4>
-              <form onSubmit={handleInquirySubmit}>
-                {user?.role === "buyer" ? (
-                  <>
-                    {inquiryStatus.error && (
-                      <div style={{
-                        padding: "10px",
-                        marginBottom: "12px",
-                        backgroundColor: "#fee2e2",
-                        color: "#dc2626",
-                        borderRadius: "8px",
-                        fontSize: "0.875rem",
-                        border: "1px solid #fecaca"
-                      }}>
-                        {inquiryStatus.error}
-                      </div>
-                    )}
-                    {inquiryStatus.success && (
-                      <div style={{
-                        padding: "10px",
-                        marginBottom: "12px",
-                        backgroundColor: "#dcfce7",
-                        color: "#166534",
-                        borderRadius: "8px",
-                        fontSize: "0.875rem",
-                        border: "1px solid #bbf7d0"
-                      }}>
-                        Inquiry sent successfully!
-                      </div>
-                    )}
-                    <textarea
-                      placeholder="Your Message..."
-                      value={inquiry.message}
-                      onChange={(e) =>
-                        setInquiry({ ...inquiry, message: e.target.value })
-                      }
-                      className={s.inquiryTextarea}
-                      required
-                      disabled={inquiryStatus.loading}
-                    />
-                    <button
-                      type="submit"
-                      className={s.inquirySubmitButton}
-                      disabled={inquiryStatus.loading || !inquiry.message.trim()}
-                    >
-                      {inquiryStatus.loading ? "Sending..." : "Send Inquiry"}
-                    </button>
-                  </>
-                ) : (
-                  <div className={s.inquiryDisabledMessage}>
-                    <p className={s.inquiryDisabledText}>
-                      {user
-                        ? "Only buyers can send inquiries."
-                        : "Please login as a buyer to send inquiries."}
-                    </p>
-                    {!user && (
-                      <Link to="/login" className={s.inquiryLoginButton}>
-                        Login
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </form>
-            </div>
-                
-                
-                
-             </div>
-
-        </div>
-
-        <div className={s.additionalDetails}>
-          <h3 className={s.detailsTitle}>Property Details</h3>
-          <div className={s.detailsGrid}>
-             {[
-              {
-                label: "Property ID",
-                value: property._id.slice(-8).toUpperCase(),
-              },
-              {
-                label: "Added On",
-                value: new Date(property.createdAt).toLocaleDateString(),
-              },
-              { label: "Property Type", value: property.propertyType },
-              { label: "Status", value: `For ${property.status}` },
-            ].map((detail, i) => (
-            < div key={i} className={s.detailRow}>
-                <span className={s.detailLabel}>{detail.label}</span>
-                <span className={s.detailValue}>{detail.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <section className={s.similarSection}>
-                 <div className={s.similarHeader}>
-              <div>
-                <h2 className={s.similarTitle}>Similar Properties</h2>
-                <p className={s.similarSubtitle}>
-                   Listings you might like in {property.city}.
-                </p>
-            </div>
-            <Link to="/properties" className={s.similarAllLink}>
-            All Listings <HiChevronRight />
-            </Link>
-         </div>
-         <div className={s.similarGrid}>
-          {similarProperties.length > 0 ? (
-            similarProperties.slice(0, 4).map((p) => <PropertyCard key={p._id} property={p} />)
-          ) : (
-            <p className={s.similarEmptyState}>No similar properties found.</p>
-          )}
-         </div>
-      </section>
-
-      </main>
+      <Footer />
     </div>
-  );
-};
+  )
+}
 
 export default PropertyDetails

@@ -1,22 +1,26 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import axios from 'axios'
 import {
-  HiArrowsExpand,
-  HiChevronDown,
-  HiEye,
-  HiHome,
-  HiLocationMarker,
-  HiOfficeBuilding,
-  HiPencil,
-  HiPlus,
-  HiShieldCheck,
-  HiTrash,
-  HiUserGroup,
-} from 'react-icons/hi';
-import axios from 'axios';
-import API_URL from '../../../config';
-import { useAuth } from '../../context/AuthContext';
+  Plus,
+  Pencil,
+  Trash2,
+  MapPin,
+  BedDouble,
+  Bath,
+  Maximize2,
+  Eye,
+  ShieldCheck,
+  X,
+  Upload,
+  Building2,
+} from 'lucide-react'
+import API_URL from '../../../config'
+import { useAuth } from '@/context/AuthContext'
+import { Button } from '@/components/ui/button'
+import { Input, Select, Textarea } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 
-const MAX_PROPERTY_IMAGES = 10;
+const MAX_PROPERTY_IMAGES = 10
 
 const emptyForm = {
   title: '',
@@ -32,74 +36,68 @@ const emptyForm = {
   furnishing: 'unfurnished',
   status: 'sale',
   amenities: '',
-};
+}
 
-const statusLabels = {
-  sale: 'Available',
-  rent: 'Available',
-  sold: 'Sold',
-};
+const formatPrice = (price) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(price || 0)
 
 const SellerListings = () => {
-  const { token } = useAuth();
-  const [properties, setProperties] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingProperty, setEditingProperty] = useState(null);
-  const [formData, setFormData] = useState(emptyForm);
-  const [images, setImages] = useState([]);
-  const [imageError, setImageError] = useState('');
+  const { token } = useAuth()
+  const [properties, setProperties] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingProperty, setEditingProperty] = useState(null)
+  const [formData, setFormData] = useState(emptyForm)
+  const [images, setImages] = useState([])
+  const [imageError, setImageError] = useState('')
 
-  const headers = useMemo(() => ({
-    Authorization: `Bearer ${token}`,
-  }), [token]);
+  const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token])
 
   const imagePreviews = useMemo(
-    () => images.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    })),
-    [images]
-  );
+    () => images.map((file) => ({ file, url: URL.createObjectURL(file) })),
+    [images],
+  )
 
   useEffect(() => {
     return () => {
-      imagePreviews.forEach((item) => URL.revokeObjectURL(item.url));
-    };
-  }, [imagePreviews]);
+      imagePreviews.forEach((item) => URL.revokeObjectURL(item.url))
+    }
+  }, [imagePreviews])
 
   const loadProperties = useCallback(async () => {
-    if (!token) return;
-
-    setLoading(true);
-    setError('');
-
+    if (!token) return
+    setLoading(true)
+    setError('')
     try {
-      const res = await axios.get(`${API_URL}/api/property/my`, { headers });
-      setProperties(res.data.properties || []);
+      const res = await axios.get(`${API_URL}/api/property/my`, { headers })
+      setProperties(res.data.properties || [])
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load properties.');
+      setError(err.response?.data?.message || 'Failed to load properties.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, [headers, token]);
+  }, [headers, token])
 
   useEffect(() => {
-    queueMicrotask(loadProperties);
-  }, [loadProperties]);
+    queueMicrotask(loadProperties)
+  }, [loadProperties])
 
   const openCreateModal = () => {
-    setEditingProperty(null);
-    setFormData(emptyForm);
-    setImages([]);
-    setImageError('');
-    setModalOpen(true);
-  };
+    setEditingProperty(null)
+    setFormData(emptyForm)
+    setImages([])
+    setImageError('')
+    setModalOpen(true)
+  }
 
   const openEditModal = (property) => {
-    setEditingProperty(property);
+    setEditingProperty(property)
     setFormData({
       title: property.title || '',
       description: property.description || '',
@@ -114,167 +112,165 @@ const SellerListings = () => {
       furnishing: property.furnishing || 'unfurnished',
       status: property.status || 'sale',
       amenities: property.amenities?.join(', ') || '',
-    });
-    setImages([]);
-    setImageError('');
-    setModalOpen(true);
-  };
+    })
+    setImages([])
+    setImageError('')
+    setModalOpen(true)
+  }
 
   const handleChange = (event) => {
-    setFormData((prev) => ({
-      ...prev,
-      [event.target.name]: event.target.value,
-    }));
-  };
+    setFormData((prev) => ({ ...prev, [event.target.name]: event.target.value }))
+  }
 
-  const existingImageCount = editingProperty?.images?.length || 0;
-  const availableImageSlots = Math.max(MAX_PROPERTY_IMAGES - existingImageCount, 0);
+  const existingImageCount = editingProperty?.images?.length || 0
+  const availableImageSlots = Math.max(MAX_PROPERTY_IMAGES - existingImageCount, 0)
 
   const handleImagesChange = (event) => {
-    const selectedFiles = Array.from(event.target.files || []);
-
+    const selectedFiles = Array.from(event.target.files || [])
     if (selectedFiles.length > availableImageSlots) {
-      setImageError(`You can add ${availableImageSlots} more image${availableImageSlots === 1 ? '' : 's'} to this property.`);
-      setImages(selectedFiles.slice(0, availableImageSlots));
-      event.target.value = '';
-      return;
+      setImageError(
+        `You can add ${availableImageSlots} more image${availableImageSlots === 1 ? '' : 's'} to this property.`,
+      )
+      setImages(selectedFiles.slice(0, availableImageSlots))
+      event.target.value = ''
+      return
     }
-
-    setImageError('');
-    setImages(selectedFiles);
-  };
+    setImageError('')
+    setImages(selectedFiles)
+  }
 
   const buildPayload = () => {
-    const payload = new FormData();
-
+    const payload = new FormData()
     Object.entries(formData).forEach(([key, value]) => {
-      payload.append(key, value);
-    });
-
-    payload.set('amenities', JSON.stringify(
-      formData.amenities
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean)
-    ));
-
-    images.forEach((file) => payload.append('images', file));
-    return payload;
-  };
+      payload.append(key, value)
+    })
+    payload.set(
+      'amenities',
+      JSON.stringify(
+        formData.amenities
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      ),
+    )
+    images.forEach((file) => payload.append('images', file))
+    return payload
+  }
 
   const handleSubmit = async (event) => {
-    event.preventDefault();
+    event.preventDefault()
     if (images.length > availableImageSlots) {
-      setError(`You can upload a maximum of ${MAX_PROPERTY_IMAGES} images per property.`);
-      return;
+      setError(`You can upload a maximum of ${MAX_PROPERTY_IMAGES} images per property.`)
+      return
     }
 
-    setSaving(true);
-    setError('');
+    setSaving(true)
+    setError('')
 
     try {
-      const payload = buildPayload();
+      const payload = buildPayload()
       const config = {
-        headers: {
-          ...headers,
-          'Content-Type': 'multipart/form-data',
-        },
-      };
-
-      if (editingProperty) {
-        const res = await axios.put(`${API_URL}/api/property/${editingProperty._id}`, payload, config);
-        setProperties((prev) => prev.map((item) => (item._id === editingProperty._id ? res.data.property : item)));
-      } else {
-        const res = await axios.post(`${API_URL}/api/property/my`, payload, config);
-        setProperties((prev) => [res.data.property, ...prev]);
+        headers: { ...headers, 'Content-Type': 'multipart/form-data' },
       }
 
-      setModalOpen(false);
-      setEditingProperty(null);
+      if (editingProperty) {
+        const res = await axios.put(`${API_URL}/api/property/${editingProperty._id}`, payload, config)
+        setProperties((prev) =>
+          prev.map((item) => (item._id === editingProperty._id ? res.data.property : item)),
+        )
+      } else {
+        const res = await axios.post(`${API_URL}/api/property/my`, payload, config)
+        setProperties((prev) => [res.data.property, ...prev])
+      }
+
+      setModalOpen(false)
+      setEditingProperty(null)
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to save property.');
+      setError(err.response?.data?.message || 'Unable to save property.')
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
-  };
+  }
 
   const handleDelete = async (propertyId) => {
-    if (!window.confirm('Are you sure you want to delete this property?')) return;
-
+    if (!window.confirm('Are you sure you want to delete this property?')) return
     try {
-      await axios.delete(`${API_URL}/api/property/${propertyId}`, { headers });
-      setProperties((prev) => prev.filter((property) => property._id !== propertyId));
+      await axios.delete(`${API_URL}/api/property/${propertyId}`, { headers })
+      setProperties((prev) => prev.filter((property) => property._id !== propertyId))
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to delete property.');
+      setError(err.response?.data?.message || 'Failed to delete property.')
     }
-  };
+  }
 
   const handleStatusChange = async (propertyId, status) => {
     try {
-      const res = await axios.patch(`${API_URL}/api/property/${propertyId}/status`, { status }, { headers });
-      setProperties((prev) => prev.map((property) => (property._id === propertyId ? res.data.property : property)));
+      const res = await axios.patch(
+        `${API_URL}/api/property/${propertyId}/status`,
+        { status },
+        { headers },
+      )
+      setProperties((prev) =>
+        prev.map((property) => (property._id === propertyId ? res.data.property : property)),
+      )
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to update property status.');
+      setError(err.response?.data?.message || 'Unable to update property status.')
     }
-  };
-
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(price || 0);
-  };
-
-  const getStatusLabel = (status) => statusLabels[status] || 'Available';
+  }
 
   return (
-    <div className="min-h-full bg-white px-2 py-2 md:px-0">
-      <div className="mb-9 flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
+    <div className="space-y-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="mb-2 text-[1.875rem] font-extrabold leading-tight text-[#111827]">
-            My Listings
+          <p className="mb-1.5 text-[11px] font-semibold tracking-[0.18em] uppercase text-primary">
+            Portfolio Management
+          </p>
+          <h1 className="font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl">
+            My Properties
           </h1>
-          <p className="text-[0.95rem] text-[#111827]">
-            Manage your listed properties and their status.
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Publish, edit, upload Cloudinary galleries, and manage availability status.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex h-12 items-center justify-center rounded-[10px] bg-primary px-7 text-sm font-extrabold text-white shadow-[0_10px_20px_rgba(13,148,136,0.18)] hover:bg-primary-dark"
-        >
-          Add New Listing
-        </button>
+        <Button onClick={openCreateModal}>
+          <Plus className="h-4 w-4" />
+          Add new listing
+        </Button>
       </div>
 
       {error && (
-        <div className="mb-6 rounded-[8px] border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex min-h-[420px] items-center justify-center">
+        <div className="flex min-h-[380px] items-center justify-center">
           <div className="loader" />
         </div>
       ) : properties.length === 0 ? (
-        <div className="flex min-h-[360px] items-center justify-center rounded-[8px] border border-[#e5e7eb] text-[#6b7280]">
-          No listings found.
+        <div className="rounded-2xl border border-border bg-card px-6 py-20 text-center">
+          <Building2 className="mx-auto mb-4 h-10 w-10 text-muted-foreground/40" strokeWidth={1.4} />
+          <h2 className="font-serif text-2xl font-normal text-foreground">No listings yet</h2>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
+            Create your first property listing to showcase it to verified buyers.
+          </p>
+          <Button className="mt-6" onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            Add property
+          </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-7 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 2xl:grid-cols-3">
           {properties.map((property) => {
-            const isSold = property.status === 'sold';
-            const statusLabel = getStatusLabel(property.status);
-
+            const isSold = property.status === 'sold'
+            const baths = property.bathrooms || Math.max(1, (parseInt(property.bhk, 10) || 1) - 1)
             return (
               <article
                 key={property._id}
-                className="w-full max-w-[374px] overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-white shadow-[0_18px_30px_rgba(15,23,42,0.08)]"
+                className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_12px_-2px_rgba(20,20,19,0.04)] transition hover:shadow-[0_18px_36px_-18px_rgba(20,20,19,0.14)]"
               >
-                <div className="relative h-[220px] overflow-hidden bg-[#08745f]">
+                <div className="relative aspect-[16/10] overflow-hidden bg-muted">
                   {property.images?.[0] ? (
                     <img
                       src={property.images[0]}
@@ -282,233 +278,319 @@ const SellerListings = () => {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_center,#159a80_0%,#07664f_58%,#043a32_100%)]">
-                      <HiHome className="h-36 w-36 text-white drop-shadow-[0_16px_18px_rgba(0,0,0,0.35)]" />
+                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                      <Building2 className="h-12 w-12 opacity-30" />
                     </div>
                   )}
 
-                  <div className="absolute left-4 top-4 flex gap-2">
-                    <span className={`rounded-full px-3 py-1 text-[0.72rem] font-extrabold uppercase text-white ${isSold ? 'bg-[#64748b]' : 'bg-[#10b981]'}`}>
-                      {statusLabel}
-                    </span>
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/65 to-transparent" />
+
+                  <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                    <Badge
+                      variant={isSold ? 'solid' : 'glass'}
+                      className="text-[10px] uppercase tracking-wider"
+                    >
+                      {isSold ? 'Sold' : property.status === 'rent' ? 'For Rent' : 'Available'}
+                    </Badge>
                     {property.isVerified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[0.72rem] font-extrabold uppercase text-white">
-                        <HiShieldCheck />
+                      <Badge
+                        variant="glass"
+                        className="bg-primary/90 text-white border-primary/40 text-[10px] uppercase tracking-wider"
+                      >
+                        <ShieldCheck className="h-3 w-3" />
                         Verified
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-12">
-                    <p className="text-[1.55rem] font-extrabold leading-none text-white">
-                      {formatPrice(property.price)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-5">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <span className="text-xs font-extrabold uppercase text-primary">{property.propertyType}</span>
-                    <span className="inline-flex items-center gap-1 text-sm font-bold text-[#111827]">
-                      <HiEye />
+                  <div className="absolute right-3 bottom-3 left-3 flex items-end justify-between text-white">
+                    <p className="font-serif text-2xl font-normal">{formatPrice(property.price)}</p>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] backdrop-blur-sm">
+                      <Eye className="h-3 w-3" />
                       {property.views || 0}
                     </span>
                   </div>
+                </div>
 
-                  <h2 className="mb-3 truncate text-[1.12rem] font-extrabold text-[#111827]">
-                    {property.title}
-                  </h2>
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-primary">
+                      {property.propertyType}
+                    </p>
+                    <h2 className="mt-1 truncate font-serif text-xl font-normal text-foreground">
+                      {property.title}
+                    </h2>
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {property.area}, {property.city}
+                      </span>
+                    </p>
 
-                  <p className="mb-5 flex items-center gap-2 text-sm text-[#4b5563]">
-                    <HiLocationMarker className="shrink-0 text-[#9ca3af]" />
-                    <span className="truncate">{property.area}, {property.city}</span>
-                  </p>
-
-                  <div className="mb-9 grid grid-cols-3 border-t border-[#f1f5f9] pt-4 text-center">
-                    <div>
-                      <HiHome className="mx-auto mb-2 text-xl text-[#64748b]" />
-                      <p className="font-extrabold text-[#111827]">{property.bhk || 0}</p>
-                      <p className="text-[0.65rem] font-extrabold uppercase text-[#9ca3af]">Beds</p>
-                    </div>
-                    <div className="border-x border-[#f1f5f9]">
-                      <HiUserGroup className="mx-auto mb-2 text-xl text-[#64748b]" />
-                      <p className="font-extrabold text-[#111827]">{property.bathrooms || Math.max(1, (parseInt(property.bhk, 10) || 1) - 1)}</p>
-                      <p className="text-[0.65rem] font-extrabold uppercase text-[#9ca3af]">Baths</p>
-                    </div>
-                    <div>
-                      <HiArrowsExpand className="mx-auto mb-2 text-xl text-[#64748b]" />
-                      <p className="font-extrabold text-[#111827]">{property.areaSize || 0}</p>
-                      <p className="text-[0.65rem] font-extrabold uppercase text-[#9ca3af]">Sq Ft</p>
+                    <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3.5 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <BedDouble className="h-3.5 w-3.5" /> {property.bhk || '—'}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Bath className="h-3.5 w-3.5" /> {baths}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Maximize2 className="h-3.5 w-3.5" /> {property.areaSize || 0} sqft
+                      </span>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4">
-                    <label className="relative block">
-                      <select
-                        value={property.status || 'sale'}
-                        onChange={(event) => handleStatusChange(property._id, event.target.value)}
-                        className="h-11 w-full appearance-none rounded-[8px] border border-[#e5e7eb] bg-white px-3 pr-9 text-sm font-extrabold text-primary outline-none focus:border-primary"
-                      >
-                        <option value="sale">Available</option>
-                        <option value="rent">For Rent</option>
-                        <option value="sold">Sold</option>
-                      </select>
-                      <HiChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9ca3af]" />
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(property)}
-                      className="inline-flex items-center gap-2 rounded-[8px] px-2 py-2 text-sm font-bold text-[#111827] hover:bg-[#f8fafc]"
+                  <div className="mt-5 flex items-center gap-2 border-t border-border/70 pt-4">
+                    <Select
+                      aria-label="Update listing status"
+                      value={property.status || 'sale'}
+                      onChange={(e) => handleStatusChange(property._id, e.target.value)}
+                      className="h-9 flex-1 rounded-full px-3 text-xs font-medium"
                     >
-                      <HiPencil />
+                      <option value="sale">Available</option>
+                      <option value="rent">For Rent</option>
+                      <option value="sold">Sold</option>
+                    </Select>
+
+                    <Button variant="outline" size="sm" onClick={() => openEditModal(property)}>
+                      <Pencil className="h-3.5 w-3.5" />
                       Edit
-                    </button>
+                    </Button>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => handleDelete(property._id)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#fff5f5] text-[#dc2626] hover:bg-[#fee2e2]"
                       title="Delete listing"
+                      className="h-9 w-9 text-red-600 hover:bg-red-50"
                     >
-                      <HiTrash />
-                    </button>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               </article>
-            );
+            )
           })}
         </div>
       )}
 
+      {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-[12px] bg-white p-6 shadow-2xl">
-            <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-text-main">{editingProperty ? 'Edit Property' : 'Add Property'}</h2>
-              <button type="button" onClick={() => setModalOpen(false)} className="rounded-[8px] px-3 py-2 text-text-muted hover:bg-[#f8fafc]">Close</button>
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-sm"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mb-6 flex items-center justify-between border-b border-border/80 pb-4">
+              <div>
+                <h2 className="font-serif text-2xl font-normal text-foreground">
+                  {editingProperty ? 'Edit property' : 'Add new property'}
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Fill in accurate architectural details and upload up to 10 images.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                aria-label="Close modal"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <label className="block md:col-span-2">
-                <span className="mb-2 block text-sm font-semibold">Title</span>
-                <input name="title" value={formData.title} onChange={handleChange} required className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-foreground">Title</label>
+                <Input
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
+                  required
+                  placeholder="e.g. Sunlit 3BHK Corner Residence"
+                />
+              </div>
 
-              <label className="block md:col-span-2">
-                <span className="mb-2 block text-sm font-semibold">Description</span>
-                <textarea name="description" value={formData.description} onChange={handleChange} required rows={4} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Description
+                </label>
+                <Textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  required
+                  rows={4}
+                  placeholder="Describe the layout, views, architecture, and neighborhood..."
+                />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Price</span>
-                <input type="number" name="price" value={formData.price} onChange={handleChange} required className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Price (INR)
+                </label>
+                <Input type="number" name="price" value={formData.price} onChange={handleChange} required />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">City</span>
-                <input name="city" value={formData.city} onChange={handleChange} required className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">City</label>
+                <Input name="city" value={formData.city} onChange={handleChange} required />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Area</span>
-                <input name="area" value={formData.area} onChange={handleChange} required className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Area / Locality
+                </label>
+                <Input name="area" value={formData.area} onChange={handleChange} required />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Pincode</span>
-                <input name="pincode" value={formData.pincode} onChange={handleChange} required className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">Pincode</label>
+                <Input name="pincode" value={formData.pincode} onChange={handleChange} required />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Property Type</span>
-                <select name="propertyType" value={formData.propertyType} onChange={handleChange} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary">
-                  {['flat', 'apartment', 'villa', 'house', 'studio', 'penthouse', 'office', 'townhouse', 'plot', 'commercial'].map((item) => (
-                    <option key={item} value={item}>{item}</option>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Property Type
+                </label>
+                <Select name="propertyType" value={formData.propertyType} onChange={handleChange}>
+                  {[
+                    'flat',
+                    'apartment',
+                    'villa',
+                    'house',
+                    'studio',
+                    'penthouse',
+                    'office',
+                    'townhouse',
+                    'plot',
+                    'commercial',
+                  ].map((item) => (
+                    <option key={item} value={item} className="capitalize">
+                      {item}
+                    </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Status</span>
-                <select name="status" value={formData.status} onChange={handleChange} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary">
-                  <option value="sale">Available</option>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">Status</label>
+                <Select name="status" value={formData.status} onChange={handleChange}>
+                  <option value="sale">Available (Sale)</option>
                   <option value="rent">For Rent</option>
                   <option value="sold">Sold</option>
-                </select>
-              </label>
+                </Select>
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">BHK</span>
-                <input name="bhk" value={formData.bhk} onChange={handleChange} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">BHK</label>
+                <Input name="bhk" value={formData.bhk} onChange={handleChange} placeholder="e.g. 3" />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Bathrooms</span>
-                <input type="number" name="bathrooms" value={formData.bathrooms} onChange={handleChange} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">Bathrooms</label>
+                <Input
+                  type="number"
+                  name="bathrooms"
+                  value={formData.bathrooms}
+                  onChange={handleChange}
+                />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Area Size</span>
-                <input type="number" name="areaSize" value={formData.areaSize} onChange={handleChange} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Area Size (sq ft)
+                </label>
+                <Input
+                  type="number"
+                  name="areaSize"
+                  value={formData.areaSize}
+                  onChange={handleChange}
+                />
+              </div>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold">Furnishing</span>
-                <select name="furnishing" value={formData.furnishing} onChange={handleChange} className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Furnishing
+                </label>
+                <Select name="furnishing" value={formData.furnishing} onChange={handleChange}>
                   <option value="furnished">Furnished</option>
                   <option value="semi-furnished">Semi-furnished</option>
                   <option value="unfurnished">Unfurnished</option>
-                </select>
-              </label>
+                </Select>
+              </div>
 
-              <label className="block md:col-span-2">
-                <span className="mb-2 block text-sm font-semibold">Amenities</span>
-                <input name="amenities" value={formData.amenities} onChange={handleChange} placeholder="Parking, Gym, Lift" className="w-full rounded-[8px] border border-[#e2e8f0] p-3 outline-none focus:border-primary" />
-              </label>
-
-              <label className="block md:col-span-2">
-                <span className="mb-2 block text-sm font-semibold">Images</span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  onChange={handleImagesChange}
-                  disabled={availableImageSlots === 0}
-                  className="w-full rounded-[8px] border border-[#e2e8f0] p-3 disabled:cursor-not-allowed disabled:bg-[#f8fafc]"
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Amenities <span className="text-muted-foreground">(comma-separated)</span>
+                </label>
+                <Input
+                  name="amenities"
+                  value={formData.amenities}
+                  onChange={handleChange}
+                  placeholder="Parking, Lift, Gym, Pool, 24/7 Security"
                 />
-                <p className="mt-2 text-xs font-semibold text-[#64748b]">
-                  {editingProperty
-                    ? `${existingImageCount} existing image${existingImageCount === 1 ? '' : 's'}. You can add ${availableImageSlots} more.`
-                    : `Select up to ${MAX_PROPERTY_IMAGES} property images.`}
-                </p>
-                {imageError && <p className="mt-2 text-sm font-semibold text-[#dc2626]">{imageError}</p>}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                  Property Gallery (Cloudinary Upload)
+                </label>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background px-6 py-7 text-center transition hover:border-primary/40">
+                  <Upload className="mb-2 h-6 w-6 text-primary" />
+                  <p className="text-sm font-medium text-foreground">Click to select images</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {editingProperty
+                      ? `${existingImageCount} existing image${existingImageCount === 1 ? '' : 's'}. Add up to ${availableImageSlots} more.`
+                      : `Up to ${MAX_PROPERTY_IMAGES} images (PNG, JPG, WebP, max 5MB each).`}
+                  </p>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    onChange={handleImagesChange}
+                    disabled={availableImageSlots === 0}
+                    className="sr-only"
+                  />
+                </label>
+                {imageError && <p className="mt-2 text-xs font-medium text-red-600">{imageError}</p>}
+
                 {imagePreviews.length > 0 && (
-                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                     {imagePreviews.map((item) => (
-                      <div key={`${item.file.name}-${item.file.lastModified}`} className="rounded-[8px] border border-[#e2e8f0] bg-[#f8fafc] p-2">
+                      <div
+                        key={`${item.file.name}-${item.file.lastModified}`}
+                        className="overflow-hidden rounded-xl border border-border bg-background p-1"
+                      >
                         <img
                           src={item.url}
                           alt={item.file.name}
-                          className="h-20 w-full rounded-md object-cover"
+                          className="aspect-square w-full rounded-lg object-cover"
                         />
-                        <p className="mt-1 truncate text-[0.7rem] text-[#64748b]">{item.file.name}</p>
                       </div>
                     ))}
                   </div>
                 )}
-              </label>
+              </div>
 
-              <div className="flex justify-end gap-3 md:col-span-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="btn btn-outline">Cancel</button>
-                <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving...' : 'Save Property'}</button>
+              <div className="mt-4 flex justify-end gap-2.5 border-t border-border/80 pt-5 sm:col-span-2">
+                <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? 'Saving property...' : editingProperty ? 'Update property' : 'Publish property'}
+                </Button>
               </div>
             </form>
           </div>
         </div>
       )}
     </div>
-  );
-};
+  )
+}
 
-export default SellerListings;
+export default SellerListings

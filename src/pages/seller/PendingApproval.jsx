@@ -1,60 +1,49 @@
-import React from 'react';
-import { HiClock, HiRefresh, HiQuestionMarkCircle } from 'react-icons/hi';
-import { useNavigate } from 'react-router-dom';
+import React from 'react'
+import { Clock, RefreshCw, Compass, LifeBuoy } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 
-const PendingApproval = ({ userName, onCheckStatus }) => {
-  const navigate = useNavigate();
+const PendingApproval = ({ userName, onCheckStatus, onOpenSupport }) => {
+  const navigate = useNavigate()
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-white px-4 py-12">
-      <div className="w-full max-w-[520px] text-center">
-        <div className="mb-9 flex justify-center">
-          <div className="flex h-[100px] w-[100px] items-center justify-center rounded-full bg-[#fff3bf] shadow-[0_0_28px_rgba(253,224,71,0.45)]">
-            <HiClock className="h-12 w-12 text-[#d08725]" />
-          </div>
+    <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-lg rounded-3xl border border-border bg-card p-10 text-center shadow-[0_18px_40px_-24px_rgba(20,20,19,0.12)]">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+          <Clock className="h-7 w-7" strokeWidth={1.6} />
         </div>
 
-        <h1 className="mb-4 text-[2rem] font-extrabold leading-tight text-[#1f2937]">
-          Approval Pending
-        </h1>
-
-        <p className="mx-auto mb-10 max-w-[500px] text-[1.0625rem] leading-[1.7] text-[#6b7280]">
-          Hello {userName}, your seller account is currently under review by our administration team.
-          Approval usually takes less than 24 hours. You'll gain full dashboard access on verified.
+        <p className="mb-2 text-[11px] font-semibold tracking-[0.18em] uppercase text-amber-700">
+          Under Review
+        </p>
+        <h1 className="font-serif text-3xl font-normal text-foreground">Approval pending</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          Hello {userName}, your seller account is currently being reviewed by our moderation team.
+          Once approved, you&apos;ll unlock full access to publish and manage listings.
         </p>
 
-        <div className="mb-16 flex flex-col justify-center gap-4 sm:flex-row">
-          <button
-            onClick={() => navigate('/properties')}
-            className="btn btn-primary min-h-[56px] rounded-[10px] px-6 font-extrabold"
-            type="button"
-          >
-            Browse Properties
-          </button>
-          <button
-            className="btn min-h-[56px] rounded-[10px] border border-[#e2e8f0] bg-[#f1f5fb] px-6 font-extrabold text-primary hover:bg-[#e8eef8]"
-            onClick={onCheckStatus}
-            type="button"
-          >
-            <HiRefresh className="text-xl" />
-            Check Status Now
-          </button>
+        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <Button onClick={onCheckStatus}>
+            <RefreshCw className="h-4 w-4" />
+            Check status
+          </Button>
+          <Button variant="outline" onClick={() => navigate('/properties')}>
+            <Compass className="h-4 w-4" />
+            Browse marketplace
+          </Button>
         </div>
 
-        <div className="flex items-center justify-center gap-2 text-[0.875rem]">
-          <HiQuestionMarkCircle className="text-[#9ca3af]" />
-          <span className="text-[#94a3b8]">Need help?</span>
-          <button
-            onClick={() => navigate('/support')}
-            className="cursor-pointer border-none bg-transparent p-0 font-bold text-primary hover:underline"
-            type="button"
-          >
-            Contact Support
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => (onOpenSupport ? onOpenSupport() : navigate('/contact'))}
+          className="mt-7 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+        >
+          <LifeBuoy className="h-3.5 w-3.5" />
+          Need help? Contact support
+        </button>
       </div>
     </div>
-  );
-};
+  )
+}
 
-export default PendingApproval;
+export default PendingApproval

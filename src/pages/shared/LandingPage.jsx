@@ -1,579 +1,515 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import{landingPageStyles as s } from '../../assets/dummyStyles';
-import Navbar from '../../components/common/Navbar';
+import React, { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import axios from 'axios'
 import {
-  HiHome,
-  HiLocationMarker,
-  HiOfficeBuilding,
-  HiShieldCheck,
-  HiLightningBolt,
-  HiCurrencyDollar,
-  HiVideoCamera,
-  HiSearch,
-  HiPhone,
-  HiMail
-} from "react-icons/hi";
-import {FaFacebookF} from 'react-icons/fa'
-import { FaInstagram} from 'react-icons/fa';
-import { FaLinkedin } from 'react-icons/fa';
-import { FaTwitter } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import axios from 'axios';
-import API_URL from '../../../config';
-import banner from '../../assets/bannerimage.png'
-import PropertyCard from '../../components/common/PropertyCard';
+  ArrowRight,
+  ArrowUpRight,
+  Building2,
+  Home,
+  Sparkles,
+  Briefcase,
+  ShieldCheck,
+  Search,
+  MessageSquare,
+  FileCheck2,
+  Eye,
+  Compass,
+} from 'lucide-react'
+import API_URL from '../../../config'
+import { useAuth } from '@/context/AuthContext'
+import Navbar from '@/components/common/Navbar'
+import Footer from '@/components/common/Footer'
+import PropertyCard from '@/components/common/PropertyCard'
+import { Hero09 } from '@/components/ui/hero-09'
+import { FadeIn, SectionHeader } from '@/components/ui/reveal'
+import { Button } from '@/components/ui/button'
+import bannerFallback from '@/assets/bannerimage.png'
+
+const HERO_IMAGE_URL =
+  'https://cdn.21st.dev/assets/mirror/8d/8d6b8927fc5fd13f2c538f74a7e6ee2ad417f81122087ce36345c92a73400b33.jpg'
 
 const LandingPage = () => {
-  const navigate = useNavigate();
-const {user, token} = useAuth();
-const [properties, setProperties] = useState([]);
-const [loading, setLoading] = useState(true);
-const [error, setError] = useState(null);
-const [searchTerm, setSearchTerm] =useState("") ;
+  const navigate = useNavigate()
+  const { user, token } = useAuth()
 
-const [propertyType, setPropertyType] = useState("Select Type");
-const [propertyCounts, setPropertyCounts] = useState({
-flat: 0,
-villa: 0,
-penthouse: 0,
-commercial: 0,
-});
-const [wishlistedIds, setWishlistedIds] = useState([]);
+  const [properties, setProperties] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [propertyType, setPropertyType] = useState('Select Type')
+  const [propertyCounts, setPropertyCounts] = useState({
+    flat: 0,
+    villa: 0,
+    penthouse: 0,
+    commercial: 0,
+  })
+  const [wishlistedIds, setWishlistedIds] = useState([])
 
-const fetchWishlist = useCallback(async () => {
-try {
-const res = await axios.get(`${API_URL}/api/wishlist`, {
-headers: { Authorization: `Bearer ${token}`},
-});
-setWishlistedIds (
-res.data
-.filter((item) => item.property)
-.map((item) => String(item.property._id)),
-);
-} catch {
-  console.error("failed to fetch wishlist");
-}
-}, [token]);
+  const fetchWishlist = useCallback(async () => {
+    if (!token) return
+    try {
+      const res = await axios.get(`${API_URL}/api/wishlist`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      setWishlistedIds(
+        (res.data || [])
+          .filter((item) => item.property)
+          .map((item) => String(item.property._id)),
+      )
+    } catch {
+      console.error('Failed to fetch wishlist')
+    }
+  }, [token])
 
-// to remove wishlist
-
-//to remove a wishlist
-const handleToggleWishlist = async (propertyId) => {
-  try {
-const isWishlisted= wishlistedIds.includes (propertyId);
-
-if(isWishlisted){
-  await axios.delete(`${API_URL}/api/wishlist/${propertyId}`,{
-    headers:{Authorization:`Bearer ${token}`},
-  });
-
-  setWishlistedIds((prev)=> prev.filter((id)=> id !==propertyId));
-
-}
-else{
-  await axios.post(`${API_URL}/api/wishlist/${propertyId}`,{},
-    {
-      headers:{Authorization:`Bearer ${token}`},
-    },
-  );
-  setWishlistedIds((prev)=>[...prev,propertyId]);
-}
-}catch{
-  console.error("Failed to toggle wishlists");
-
-}
-};
-
-
-const fetchCounts=useCallback(async()=>{
-  try{
-
-  const res=await axios.get(`${API_URL}/api/property/counts`)
-  if(res.data.success){
-  setPropertyCounts(res.data.counts);
+  const handleToggleWishlist = async (propertyId) => {
+    if (!user) {
+      navigate('/login')
+      return
+    }
+    try {
+      const id = String(propertyId)
+      const isWishlisted = wishlistedIds.includes(id)
+      if (isWishlisted) {
+        await axios.delete(`${API_URL}/api/wishlist/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        setWishlistedIds((prev) => prev.filter((item) => item !== id))
+      } else {
+        await axios.post(
+          `${API_URL}/api/wishlist/${id}`,
+          {},
+          { headers: { Authorization: `Bearer ${token}` } },
+        )
+        setWishlistedIds((prev) => [...prev, id])
+      }
+    } catch {
+      console.error('Failed to toggle wishlist')
+    }
   }
-}
-  catch{
-  console.error("Failed to fetch property counts:");
-  }
-  
-  }, []);
 
-  // to fetch properties
+  const fetchCounts = useCallback(async () => {
+    try {
+      const res = await axios.get(`${API_URL}/api/property/counts`)
+      if (res.data?.success && res.data?.counts) {
+        setPropertyCounts(res.data.counts)
+      }
+    } catch {
+      console.error('Failed to fetch property counts')
+    }
+  }, [])
 
-  const fetchProperties=useCallback(async(search="")=>{
-    try{
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (search.trim()) params.append("city", search.trim());
-      const res=await axios.get(`${API_URL}/api/property?${params.toString()}`);
-      const fetchedProperties = Array.isArray(res.data?.properties)
+  const fetchProperties = useCallback(async () => {
+    try {
+      setLoading(true)
+      const res = await axios.get(`${API_URL}/api/property`)
+      const fetched = Array.isArray(res.data?.properties)
         ? res.data.properties
         : Array.isArray(res.data)
           ? res.data
-          : [];
-      setProperties(fetchedProperties);
-      setError(null);
-    }catch{
-      setError("Failed to load properties.please try again");
+          : []
+      setProperties(fetched)
+      setError(null)
+    } catch {
+      setError('Unable to load featured properties right now. Please try again.')
+    } finally {
+      setLoading(false)
     }
-    finally{
-      setLoading(false);
-    }
+  }, [])
 
-  }, []);
+  useEffect(() => {
+    queueMicrotask(() => {
+      fetchProperties()
+      fetchCounts()
+      if (user) {
+        fetchWishlist()
+      }
+    })
+  }, [fetchCounts, fetchProperties, fetchWishlist, user])
 
-useEffect(() => {
-  queueMicrotask(() => {
-    fetchProperties();
-    fetchCounts();
-    if (user) {
-      fetchWishlist();
-    }
-  });
-}, [fetchCounts, fetchProperties, fetchWishlist, user]);
+  const handleSearch = (e) => {
+    e.preventDefault()
+    const params = new URLSearchParams()
+    if (searchTerm.trim()) params.append('city', searchTerm.trim())
+    if (propertyType !== 'Select Type') params.append('propertyType', propertyType)
+    navigate(`/properties?${params.toString()}`)
+  }
 
-  const handleSearch = (e)=> {
-    e.preventDefault();
-   const params = new URLSearchParams();
-   if (searchTerm) params.append("city", searchTerm);
-   if (propertyType !== "Select Type") params.append("propertyType", propertyType);  
-   navigate(`/properties?${params.toString()}`);
+  const totalCount =
+    (propertyCounts.flat || 0) +
+    (propertyCounts.villa || 0) +
+    (propertyCounts.penthouse || 0) +
+    (propertyCounts.commercial || 0)
 
-};
-
-const categories = [
+  const categories = [
     {
-      name: "Modern Flats",
+      name: 'Apartments',
+      subtitle: 'Skyline flats & contemporary residences',
       count: propertyCounts.flat || 0,
-      icon: <HiOfficeBuilding size={32} />,
-      type: "flat",
+      icon: Building2,
+      type: 'flat',
     },
     {
-      name: "Luxury Villas",
+      name: 'Luxury Villas',
+      subtitle: 'Private estates & gated architecture',
       count: propertyCounts.villa || 0,
-      icon: <HiHome size={32} />,
-      type: "villa",
+      icon: Home,
+      type: 'villa',
     },
     {
-      name: "Penthouse",
+      name: 'Penthouses',
+      subtitle: 'Panoramic top-floor sanctuaries',
       count: propertyCounts.penthouse || 0,
-      icon: <HiOfficeBuilding size={32} />,
-      type: "penthouse",
+      icon: Sparkles,
+      type: 'penthouse',
     },
     {
-      name: "Commercial",
+      name: 'Commercial',
+      subtitle: 'Flagship offices & retail spaces',
       count: propertyCounts.commercial || 0,
-      icon: <HiOfficeBuilding size={32} />,
-      type: "commercial",
+      icon: Briefcase,
+      type: 'commercial',
     },
-  ];
+  ]
 
-  const features = [
+  const pillars = [
     {
-      title: "Verified Trust",
-      desc: "Every listing is strictly audited for ownership, condition, and legality.",
-      icon: <HiShieldCheck size={24} />,
+      icon: ShieldCheck,
+      title: 'Independently Verified',
+      desc: 'Every listing undergoes ownership, documentation, and moderation checks before going live.',
     },
     {
-      title: "Smart Search",
-      desc: "Our AI-driven algorithms help you find the best matches based on preferences.",
-      icon: <HiLightningBolt size={24} />,
+      icon: Compass,
+      title: 'Precision Search',
+      desc: 'Filter effortlessly by neighborhood, BHK configuration, furnishing state, and budget ceiling.',
     },
     {
-      title: "Best Value",
-      desc: "Direct-from-owner listings and zero-commission options to ensure competitive prices.",
-      icon: <HiCurrencyDollar size={24} />,
+      icon: MessageSquare,
+      title: 'Direct Owner Access',
+      desc: 'Start private real-time inquiries and direct conversations with approved sellers.',
     },
     {
-      title: "Virtual Tours",
-      desc: "High-definition 3D tours allow you to experience the property from home.",
-      icon: <HiVideoCamera size={24} />,
+      icon: FileCheck2,
+      title: 'Transparent Valuations',
+      desc: 'Clear pricing, rental deposits, and maintenance breakdowns without hidden surprises.',
     },
-  ];
+  ]
 
+  const processSteps = [
+    {
+      step: '01',
+      icon: Search,
+      title: 'Discover & Filter',
+      desc: 'Explore curated collections by city, residence category, price ceiling, and furnishing preferences.',
+    },
+    {
+      step: '02',
+      icon: Eye,
+      title: 'Inspect Every Detail',
+      desc: 'Review high-resolution galleries, full specifications, amenities, and verified seller profiles.',
+    },
+    {
+      step: '03',
+      icon: MessageSquare,
+      title: 'Connect Directly',
+      desc: 'Save favorites to your wishlist, send inquiries, and chat directly with property owners to close.',
+    },
+  ]
+
+  const featuredProperties = [...properties]
+    .filter(Boolean)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 6)
 
   return (
-    <div className={s.bgMain}>
-      <Navbar/>
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <Navbar />
 
-      {/* hero section */}
+      <main className="flex-1">
+        {/* 21st.dev Hero09 */}
+        <Hero09
+          eyebrow="Curated Property Marketplace"
+          title="Find a residence"
+          titleLine2="worthy of your next chapter."
+          description="Discover independently verified apartments, villas, penthouses, and commercial addresses — connected directly to approved sellers."
+          searchPlaceholder="Search by city, area, or residence..."
+          searchButtonText="Explore"
+          searchValue={searchTerm}
+          onSearchChange={(e) => setSearchTerm(e.target.value)}
+          propertyType={propertyType}
+          onPropertyTypeChange={(e) => setPropertyType(e.target.value)}
+          onSearchSubmit={handleSearch}
+          heroImage={HERO_IMAGE_URL}
+          fallbackImage={bannerFallback}
+          heroAlt="Modern minimalist house with clean architectural lines"
+          bottomTitle="Spaces"
+          bottomTitleLine2="curated with intent."
+          bottomText="A quieter, clearer real estate marketplace where verified architecture, transparent pricing, and direct conversations come together."
+          stats={[
+            { value: totalCount > 0 ? `${totalCount}+` : 'Live', label: 'Verified listings' },
+            { value: '4', label: 'Property categories' },
+            { value: '100%', label: 'Seller moderated' },
+          ]}
+          animation="subtle"
+        />
 
-      <section className={s.heroSection}>
-        <div className={s.heroContent}>
-          <span className={s.badge}> Trusted by 20,000+ homeowners</span>
-          <h1 className={s.heroTitle}>
-            FInd Your <span className={s.textGradient}>Perfect</span> Next Chapter
-          </h1>
-          <p className={s.heroSubtitle}>
-            Experience the most advanced real estate search palrtform. Discover verififed listings,connect with top agents,and find a palce you'll love.
+        {/* Categories Section */}
+        <section className="border-t border-border/70 bg-card py-20 sm:py-24">
+          <div className="container-luxury">
+            <FadeIn>
+              <SectionHeader
+                eyebrow="Collections"
+                title="Browse by architectural style"
+                subtitle="Move seamlessly across residential and commercial portfolios tailored to how you live and work."
+                action={
+                  <Link to="/properties">
+                    <Button variant="outline">
+                      View all listings
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                }
+              />
+            </FadeIn>
 
-          </p>
-          <form onSubmit={handleSearch} className={s.searchForm}>
-            <div className={s.searchField}>
-              <div className={s.textPrimary}>
-                <HiLocationMarker size={26}/>
+            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {categories.map((cat, idx) => {
+                const Icon = cat.icon
+                return (
+                  <FadeIn key={cat.type} delay={idx * 0.06}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/properties?propertyType=${cat.type}`)}
+                      className="group flex h-full w-full flex-col justify-between rounded-2xl border border-border bg-background p-6 text-left transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:bg-card hover:shadow-[0_18px_38px_-18px_rgba(20,20,19,0.14)]"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors group-hover:border-primary/20 group-hover:bg-primary-light group-hover:text-primary">
+                          <Icon className="h-5 w-5" strokeWidth={1.6} />
+                        </div>
+                        <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+                      </div>
 
-              </div>
-              <div className={s.flexCol}>
-                <label className={s.labelSmall}>Location</label>
-                <input type="text"
-                placeholder='where are you looking?'
-                value={searchTerm}
-                onChange={(e)=>setSearchTerm(e.target.value)}
-                className={s.inputTransparent}
-                 />
-
-              </div>
-
+                      <div className="mt-10">
+                        <h3 className="font-serif text-2xl font-normal tracking-tight text-foreground">
+                          {cat.name}
+                        </h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                          {cat.subtitle}
+                        </p>
+                        <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-3.5 text-xs">
+                          <span className="text-muted-foreground">Available</span>
+                          <span className="font-semibold text-foreground">
+                            {cat.count.toLocaleString()} {cat.count === 1 ? 'listing' : 'listings'}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  </FadeIn>
+                )
+              })}
             </div>
-            <div className={s.searchDivider}> </div>
-            <div className={s.searchField}>
-              <div className={s.textPrimary}>
-                <HiHome size={26}/>
+          </div>
+        </section>
 
-              </div>
-              <div className={s.flexCol}>
-                <label className={s.labelSmall}>Property Type</label>
-                 <select
-                  value={propertyType}
-                  onChange={(e) => setPropertyType(e.target.value)}
-                  className={`${s.inputTransparent} cursor-pointer`}
-                >
-                  <option value="Select Type">Select Type</option>
-                  <option value="flat">Flat/Apartment</option>
-                  <option value="villa">Villa/House</option>
-                  <option value="penthouse">Penthouse</option>
-                  <option value="commercial">Commercial</option>
-                </select>
+        {/* Featured Properties Section */}
+        <section className="border-t border-border/70 bg-background py-20 sm:py-24">
+          <div className="container-luxury">
+            <FadeIn>
+              <SectionHeader
+                eyebrow="Handpicked Residences"
+                title="Featured collections"
+                subtitle="Explore our newest verified properties selected for architecture, location, and long-term value."
+                action={
+                  <Link to="/properties">
+                    <Button variant="default">
+                      Explore full catalog
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                }
+              />
+            </FadeIn>
 
-
-              </div>
-
-            </div>
-
-            <button type='submit' className={s.searchButton}>
-              <HiSearch size={22} /> Search
-
-            </button>
-          </form>
-
-          {/* stats */}
-          <div className={s.statsContainer}>
-             <div className={s.statItemFlex}>
-               <h3 className={s.statNumber}>12k+</h3>
-              <p className={s.statLabel}> Ready Properties</p>
-            </div>
-           <div className={s.statItemBorder}>
-           <h3 className={s.statNumber}>500+</h3>
-             <p className={s.statLabel}>Agent Network</p>
-             </div>
-             <div className={s.statItemBorder}>
-           <h3 className={s.statNumber}>4.9/5</h3>
-             <p className={s.statLabel}>USer Rating</p>
-             </div>
-        </div>
-        </div>
-        <div className={s.heroImageContainer}>
-          <div className={s.imageWrapper}>
-           <img src={banner} alt="banner" className={s.heroImage} />
-        <div className={s.verifiedBadge}>
-             <div className={s.badgeIconWrapper}>
-               <HiShieldCheck size={24} className=" text-primary" />
-             </div>
-            <div>
-              <h4 className={s.badgeTitle} > Verified Listing</h4>
-              <p className={s.badgeText}>
-                 Inspected by our professional team
-                 </p>
-                 </div>
-
-                 <span className={s.preApproved}>Pre-Approved</span>
+            {loading ? (
+              <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3].map((item) => (
+                  <div key={item} className="overflow-hidden rounded-2xl border border-border bg-card">
+                    <div className="skeleton-shimmer aspect-[16/11] w-full" />
+                    <div className="space-y-3 p-5">
+                      <div className="skeleton-shimmer h-3 w-20 rounded-full" />
+                      <div className="skeleton-shimmer h-6 w-3/4 rounded-lg" />
+                      <div className="skeleton-shimmer h-4 w-1/2 rounded-lg" />
+                    </div>
                   </div>
-                </div>
-             </div>
-               </section>
-
-        <section className={s.categorySection}>
-          <div className={s.container}>
-         <div className={s.categoryHeader}>
-           <div className={s.categoryHeaderText}>
-                <h2 className={s.categoryTitle}>Browse by Category</h2>
-                   <p className={s.categoryDesc}>
-                    Explore curated collections of properties tailored to your  specific lifestyle and needs.</p>
-            </div>
-            </div>
-            <div className={s.categoryGrid}>
-              {categories.map((cat, idx)=> (
-             <div
-             key={idx}
-               className={s.categoryCard}
-                  onClick={() => navigate(`/properties?type=${cat.type}`)}
-                  >
-               <div className={s.categoryIconWrapper}>{cat.icon}</div>
-               <h3 className={s.categoryName}>{cat.name}</h3>
-               <p className={s.categoryCount}>{cat.count.toLocaleString()}</p>
-                  </div>
-                    ))}
-               </div>
-
-            </div>
-         </section>
-
-         {/* feature section */}
-
-   <section className={s.featuredSection}>
-           <div className={s.featuresContainer}>
-            <div className={s.featuresList}>
-             {features.map((f, idx) => (
-                 <div
-                 key={idx}
-                  className={s.featureCard}
-                  style={{ animationDelay: `${idx * 0.1}s` }}
-             >
-               <div className={s.featureIconWrapper}>{f.icon}</div>
-            <h3 className={s.featureTitle}>{f.title}</h3>
-             <p className={s.featureDesc}>{f.desc}</p>
-              </div>
-           ))}
-            </div>
-
-            <div className={s.featuresContent}>
-              <h2 className={s.featuresHeading}>
-                Why RealEstate <br />
-                is the <span className={s.textGradient}>Preferred Choice</span>
-              </h2>
-                 <p className={s.featuresSubtext}>
-              We've reinvented the property search experience from the ground
-              up. By focusing on transparency, technological precision, and
-              user-centric design, we help you find not just a house, but a
-              home.
-            </p>
-
-            <ul className={s.featuresListItems}>
-               {[
-                "Direct connection with certified agents",
-                "Real-time market valuation data",
-                "Secure document management system",
-                "24/7 Premium customer support",
-              ].map((item, idx) => (
-                <li key={idx} className={s.listItem}>
-                  <HiLightningBolt className="text-primary" /> {item}
-
-                </li>
-             
-              ))}
-            </ul>
-            <a href="#process" className={s.learnMoreLink}>
-              Learn more about our process &rarr;
-            </a>
-            </div>
-             </div>
-     </section>
-
-     <section id="process" className={s.processSection}>
-             <div className={s.container}>
-              <div className={s.processHeader}>
-                    <span className={s.processBadge}>How It Works</span>
-                        <h2 className={s.processTitle}>
-                    Our Seamless <span className={s.textGradient}>Process</span>
-                     </h2>
-                        <p className={s.processSubtitle}>
-                        We've simplified the journey of finding your dream home into three clear,
-                       stress-free steps.
-                    </p>
-              </div>
-
-              <div className={s.processGrid}>
-                 {[
-              {
-                step: "01",
-                title: "Smart Search",
-                desc: "Leverage our AI-driven Smart Search algorithms to find the best property matches tailored to your specific preferences.",
-                icon: <HiLightningBolt size={32} />,
-              },
-              {
-                step: "02",
-                title: "Virtual Tours",
-                desc: "Experience your future home from anywhere with our high-definition 3D virtual tours and immersive walkthroughs.",
-                icon: <HiVideoCamera size={32} />,
-              },
-              {
-                step: "03",
-                title: "Verified Trust",
-                desc: "Every listing is strictly audited for ownership and condition, ensuring your peace of mind and a secure transaction.",
-                icon: <HiShieldCheck size={32} />,
-              },
-            ].map((p, idx) => (
-      
-              
-            <div key={idx} className={s.processCard}>
-                <div className={s.stepNumber}>{p.step}</div>
-                   <div className={s.processIconWrapper}>{p.icon}</div>
-                    <h3 className={s.processCardTitle}>{p.title}</h3>
-                <p className={s.processCardDesc}>{p.desc}</p>
-                   </div>
-              
-            ))}
-              </div>
-                </div>
-      </section>
-
-      {/* feature section */}
-      <section className={s.featuredSection}>
-              <div className={s.container}>
-                <div className={s.featuredHeader}>
-                    <span className={s.featuredBadge}>Handpicked For You</span>
-               <h2 className={s.featureTitle}> Featured Collections</h2>
-                 <p className={s.featuredSubtitle}>
-                   Discover high-value properties curated by our experts for their exceptional design, location, and investment potential.
-                    </p>
-                     </div>
-         {loading? (
-           <div className={s.loadingContainer}>
-              <div className={s.Loader}></div>
-              </div>
-               ): error? (
-              <div className={s.errorContainer}>
-              <p>{error}</p>
-           </div>
-              ):(
-            <div className={s.propertiesGrid}>
-              {properties
-                .filter((p) => p)
-                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-                .slice(0, 6)
-                .map((property) => (
-                  <PropertyCard
-                    key={property._id}
-                    property={property}
-                    isWishlisted={wishlistedIds.includes(String(property._id))}
-                    onToggleWishlist={handleToggleWishlist}
-                  />
                 ))}
               </div>
-              )}
-
-              <div className={s.discoverButtonContainer}>
-          <button
-            onClick={() => navigate("/properties")}
-              className={s.discoverButton}>
-                      Discover More Properties
-                 </button>
-              </div>   
-                      
-             </div>
-      </section>
-
-      <footer className={s.footer}>
-         <div className={s.container}>
-           <div className={s.footerMainGrid}>
-             <div className={s.footerBrand}>
-              <div className={s.brandLogo}>
-                <div className={s.brandIcon}>RE</div>
-                  RealEstate
-                </div>
-                <p className={s.brandDesc}>
-                  The most trusted platform for buying, selling, and renting premium real estate globally. we make property hunting seamless.
+            ) : error ? (
+              <div className="mt-12 rounded-2xl border border-border bg-card p-12 text-center">
+                <p className="text-sm text-muted-foreground">{error}</p>
+                <Button variant="outline" className="mt-4" onClick={fetchProperties}>
+                  Try again
+                </Button>
+              </div>
+            ) : featuredProperties.length === 0 ? (
+              <div className="mt-12 rounded-2xl border border-border bg-card p-12 text-center">
+                <p className="font-serif text-xl text-foreground">No residences listed yet</p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Check back shortly or register as a seller to publish the first listing.
                 </p>
-                <div className={s.socialIcons} >
-                  {[FaFacebookF,FaTwitter,FaInstagram,FaLinkedin].map(
-                    (Icon,idx)=>(
-                      <a href="#" key={idx} className={s.socialIcon}>
-                        <Icon size={16}/>
-                      </a>
-                    )
-                  )}
+              </div>
+            ) : (
+              <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {featuredProperties.map((property, idx) => (
+                  <FadeIn key={property._id} delay={idx * 0.05}>
+                    <PropertyCard
+                      property={property}
+                      isWishlisted={wishlistedIds.includes(String(property._id))}
+                      onToggleWishlist={handleToggleWishlist}
+                    />
+                  </FadeIn>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
 
+        {/* Why RealEstate Editorial Bento */}
+        <section className="border-t border-border/70 bg-card py-20 sm:py-24">
+          <div className="container-luxury">
+            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">
+              <FadeIn className="lg:col-span-5">
+                <p className="mb-3 text-[11px] font-semibold tracking-[0.18em] uppercase text-primary">
+                  The Standard
+                </p>
+                <h2 className="font-serif text-3xl font-normal tracking-tight text-foreground sm:text-4xl text-balance">
+                  Why discerning buyers & sellers choose us
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  We rebuilt the property experience around calm clarity — stripping away cluttered
+                  broker spam in favor of moderated listings, honest specifications, and direct
+                  conversations.
+                </p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <Link to="/about">
+                    <Button variant="outline">Our story</Button>
+                  </Link>
+                  <Link to="/register">
+                    <Button>List a property</Button>
+                  </Link>
+                </div>
+              </FadeIn>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+                {pillars.map((pillar, idx) => {
+                  const Icon = pillar.icon
+                  return (
+                    <FadeIn key={pillar.title} delay={idx * 0.06}>
+                      <div className="h-full rounded-2xl border border-border bg-background p-6 transition-colors hover:border-foreground/15">
+                        <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl bg-primary-light text-primary">
+                          <Icon className="h-5 w-5" strokeWidth={1.7} />
+                        </div>
+                        <h3 className="font-serif text-xl font-normal text-foreground">
+                          {pillar.title}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                          {pillar.desc}
+                        </p>
+                      </div>
+                    </FadeIn>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* How It Works */}
+        <section className="border-t border-border/70 bg-background py-20 sm:py-24">
+          <div className="container-luxury">
+            <FadeIn>
+              <SectionHeader
+                align="center"
+                eyebrow="How It Works"
+                title="Three deliberate steps home"
+                subtitle="From initial discovery to a direct conversation with the property owner."
+              />
+            </FadeIn>
+
+            <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
+              {processSteps.map((step, idx) => {
+                const Icon = step.icon
+                return (
+                  <FadeIn key={step.step} delay={idx * 0.07}>
+                    <div className="relative h-full rounded-2xl border border-border bg-card p-7">
+                      <div className="mb-8 flex items-center justify-between">
+                        <span className="font-serif text-3xl text-border">{step.step}</span>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-foreground">
+                          <Icon className="h-4.5 w-4.5" strokeWidth={1.7} />
+                        </div>
+                      </div>
+                      <h3 className="font-serif text-2xl font-normal text-foreground">
+                        {step.title}
+                      </h3>
+                      <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                        {step.desc}
+                      </p>
+                    </div>
+                  </FadeIn>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Editorial CTA Section */}
+        <section className="border-t border-border/70 bg-background pb-20 sm:pb-24">
+          <div className="container-luxury">
+            <FadeIn>
+              <div className="relative overflow-hidden rounded-3xl bg-foreground px-7 py-14 text-center text-background sm:px-14 sm:py-20">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-30"
+                  style={{
+                    backgroundImage:
+                      'radial-gradient(circle at 20% 20%, rgba(20, 184, 166, 0.35), transparent 55%), radial-gradient(circle at 80% 80%, rgba(180, 138, 78, 0.25), transparent 50%)',
+                  }}
+                />
+                <div className="relative mx-auto max-w-2xl">
+                  <p className="mb-4 text-[11px] font-semibold tracking-[0.2em] uppercase text-primary-light">
+                    Ready to Begin
+                  </p>
+                  <h2 className="font-serif text-3xl font-normal tracking-tight text-white sm:text-5xl text-balance">
+                    Whether acquiring your next home or listing a flagship estate
+                  </h2>
+                  <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-white/70 sm:text-base">
+                    Join verified buyers and approved sellers managing every inquiry, listing, and
+                    conversation inside one serene workspace.
+                  </p>
+                  <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                    <Link to="/properties">
+                      <Button className="bg-white px-7 text-foreground hover:bg-primary-light">
+                        Browse properties
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                    <Link to="/register">
+                      <Button
+                        variant="outline"
+                        className="border-white/25 bg-transparent px-7 text-white hover:bg-white/10"
+                      >
+                        Create an account
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
               </div>
-              {/* Column 2: Quick Links */}
-            <div>
-              <h4 className={s.footerHeading}>Company</h4>
-              <ul className={s.footerLinks}>
-                <li>
-                  <a href="/" className={s.footerLink}>
-                    Home
-                  </a>
-                </li>
-                <li>
-                  <a href="/properties" className={s.footerLink}>
-                    Property
-                  </a>
-                </li>
-                <li>
-                  <a href="/wishlist" className={s.footerLink}>
-                    Wishlist
-                  </a>
-                </li>
-                <li>
-                  <a href="/contact" className={s.footerLink}>
-                    Contact
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Column 3: Contact Info */}
-            <div>
-              <h4 className={s.footerHeading}>Support</h4>
-              <ul className={s.footerLinks}>
-                <li className={s.contactInfo}>
-                  <HiMail className="text-primary text-xl" />{" "}
-                  contact@reestate.com
-                </li>
-                <li className={s.contactInfo}>
-                  <HiPhone className="text-primary text-xl" /> +91 1234567890
-                </li>
-                <li className={s.contactInfoStart}>
-                  <HiLocationMarker
-                    className={`text-primary ${s.contactIcon}`}
-                  />
-                  123 Business Hub, India
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h4 className={s.footerHeading} > Newsletter</h4>
-               <p className={s.newsletterDesc}>
-                  Subscribe to get the latest listings and market insights
-                    directly in your inbox.
-                        </p>
-                     <div className={s.newsletterInputWrapper}>
-                 <input type="email" placeholder="Enter Your Email" className={s.newsletterInput}/>
-                 <button className={s.newsletterButton}> Join </button>
-                    </div>
-             </div>
-
-             <div className={s.bottomBar}>
-                     <div className={s.bottomBarFlex}>
-                <p>
-                    &copy; {new Date().getFullYear()} RealEstate. All rights
-                   reserved.
-                       </p>
-                      <div className={s.footerLegalLinks}>
-                          <a href="#" className={s.footerLink}>
-                               Privacy policy
-                          </a>
-                          <a href="#" className={s.footerLink}>
-                               Terms of Service
-                          </a>
-                          <a href="#" className={s.footerLink}>
-                            Cookies Settings
-                          </a>
-                        </div>
-                     </div>
-                     <div>
-                      
-                     </div>
-           </div>
+            </FadeIn>
           </div>
-          </div>
-      </footer>
+        </section>
+      </main>
 
+      <Footer />
     </div>
-  );
-};
+  )
+}
 
-export default LandingPage;
+export default LandingPage
